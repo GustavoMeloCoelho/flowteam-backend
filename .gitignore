@@ -1,0 +1,12 @@
+# Dependências
+node_modules/
+
+# Arquivo de segredos
+.env
+
+# Arquivos de build (produção)
+dist/
+build/
+
+# Logs
+*.log

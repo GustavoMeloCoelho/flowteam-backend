@@ -1,0 +1,70 @@
+{
+  "hotel": {
+    "name": "Pousada dos Sonhos",
+    "lat": -27.43,
+    "lng": -48.49,
+    "defaultRadiusKm": 5
+  },
+  "tone": {
+    "personality": "descontraido",
+    "businessObjective": "upsell"
+  },
+  "preferences": {
+    "preferTags": [
+      "Vista para o Mar",
+      "Romântico"
+    ],
+    "avoidTags": [
+      "Agitado"
+    ],
+    "priceCap": 4,
+    "openNow": false,
+    "dietary": [
+      "Vegana"
+    ]
+  },
+  "catalog": [
+    {
+      "name": "Restaurante Al Mare",
+      "group": "Gastronomia",
+      "subgroup": "Restaurante",
+      "tags": [
+        "Frutos do Mar",
+        "Vista para o Mar",
+        "Romântico",
+        "Sofisticado"
+      ],
+      "address": "Av. dos Búzios, 1800 - Jurerê Internacional",
+      "notes": "Perfeito para um jantar ao pôr do sol. Recomendo fazer reserva.",
+      "linkIndicado": "testealmare.com.br",
+      "mustTry": "Camarão ao molho de limão siciliano"
+    },
+    {
+      "name": "P12 Parador Internacional",
+      "group": "Lazer e Vida Noturna",
+      "subgroup": "Beach Club",
+      "tags": [
+        "Vida Noturna",
+        "Ao Ar Livre",
+        "Sofisticado",
+        "Agitado"
+      ],
+      "address": "Serv. José Cardoso de Oliveira, 762 - Jurerê Internacional",
+      "notes": "Famoso pelas festas durante o dia na alta temporada.",
+      "linkIndicado": "testeP12.com.br"
+    },
+    {
+      "name": "Trilha da Fortaleza",
+      "group": "Passeios e Atividades",
+      "subgroup": "Trilha",
+      "tags": [
+        "Cultura",
+        "Vista para o Mar",
+        "Familiar"
+      ],
+      "address": "Acesso pela Praia do Forte",
+      "notes": "Caminhada leve com vistas incríveis que combina natureza e história.",
+      "linkIndicado": "testeTrilhaFortaleza.com.br"
+    }
+  ]
+}
