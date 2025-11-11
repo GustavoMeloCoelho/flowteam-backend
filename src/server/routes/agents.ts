@@ -2,7 +2,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { agentService } from '../../agents/AgentService';
-import { authMiddleware } from '../middleware/authMiddleware'; // TODO: Precisamos criar este middleware de autenticação
+// TODO: Adicionar middleware de autenticação real
+// import { authMiddleware } from '../middleware/authMiddleware'; 
 
 // --- Imports para o Agente de Avaliações ---
 import * as mockAdapter from '../../services/google/mockReviewsAdapter';
@@ -12,7 +13,7 @@ import { chat } from '../../services/llm/openaiClient';
 export const agentsRouter = Router();
 
 // ==========================================================
-// ROTA DE CHAT (Para Agentes de Conversa como Atendimento/Concierge)
+// ROTA DE CHAT (Para Agentes de Conversa)
 // ==========================================================
 const ChatBody = z.object({
   message: z.string().min(1),
@@ -22,26 +23,21 @@ const ChatBody = z.object({
   })).default([]),
 });
 
-// NOTA: No futuro, vamos adicionar o 'authMiddleware' aqui para proteger a rota
-// agentsRouter.post('/:agentId/chat', authMiddleware, async (req, res) => {
+// agentsRouter.post('/:agentId/chat', authMiddleware, async (req, res) => { // Descomentar quando auth estiver pronto
 agentsRouter.post('/:agentId/chat', async (req, res) => {
   try {
     const { agentId } = req.params;
     const { message, history } = ChatBody.parse(req.body);
 
-    // --- TODO: Obter dados do usuário logado ---
-    // Substitua estes valores 'mockados' pelos dados reais do usuário 
-    // que virão do 'authMiddleware' (ex: req.user.id)
+    // TODO: Obter dados do usuário real do req.user (do authMiddleware)
     const MOCK_USER_ID = 'user_123';
     const MOCK_HOTEL_ID = 'hotel_456';
     
-    // 1. Encontrar o agente no nosso serviço
     const agent = agentService.getAgent(agentId);
     if (!agent) {
-      return res.status(404).json({ error: `Agente '${agentId}' não encontrado.` });
+      return res.status(404).json({ ok: false, error: `Agente '${agentId}' não encontrado.` });
     }
 
-    // 2. Montar o input padronizado
     const input = {
       message,
       history,
@@ -49,10 +45,8 @@ agentsRouter.post('/:agentId/chat', async (req, res) => {
       hotelId: MOCK_HOTEL_ID,
     };
 
-    // 3. Delegar para o agente (Atendimento ou Concierge)
     const output = await agent.handleMessage(input);
 
-    // 4. Retornar a resposta padronizada
     return res.json({ 
       ok: true, 
       response: output.response, 
@@ -60,8 +54,7 @@ agentsRouter.post('/:agentId/chat', async (req, res) => {
     });
 
   } catch (error: any) {
-    console.error(`[AgentsRouter] Erro ao processar agente ${req.params.agentId}:`, error);
-    // Trata erros de validação do Zod
+    console.error(`[AgentsRouter Chat] Erro ao processar agente ${req.params.agentId}:`, error);
     if (error instanceof z.ZodError) {
       return res.status(400).json({ ok: false, error: 'Dados de entrada inválidos', details: error.errors });
     }
@@ -72,38 +65,59 @@ agentsRouter.post('/:agentId/chat', async (req, res) => {
 
 // ==========================================================
 // ROTAS DE WORKFLOW (Para Agente de Avaliações)
-// (Lógica copiada de routes/reviews.ts)
 // ==========================================================
 
 // GET /agents/reviews/list -> Retorna a lista de avaliações
+// agentsRouter.get('/reviews/list', authMiddleware, async (req, res) => { // Descomentar quando auth estiver pronto
 agentsRouter.get('/reviews/list', async (req, res) => {
   try {
     const reviews = await mockAdapter.getFakeReviews();
     res.json({ ok: true, reviews });
   } catch (e: any) {
-    res.status(500).json({ ok: false, error: e.message });
+    console.error('[AgentsRouter ListReviews] Erro:', e);
+    res.status(500).json({ ok: false, error: e.message || 'Erro ao buscar avaliações.' });
   }
 });
 
+// --- P4a: Schema para validar o corpo da requisição de suggest-reply ---
+const SuggestBody = z.object({
+    // Espera uma string opcional, com default se não vier
+    personality: z.string().optional().default('Cordial & Prestativo') 
+});
+
 // POST /agents/reviews/:reviewId/suggest-reply -> Gera uma sugestão de resposta com IA
+// agentsRouter.post('/reviews/:reviewId/suggest-reply', authMiddleware, async (req, res) => { // Descomentar quando auth estiver pronto
 agentsRouter.post('/reviews/:reviewId/suggest-reply', async (req, res) => {
   const { reviewId } = req.params;
   try {
+    // --- P4a: Validar e extrair 'personality' do corpo da requisição ---
+    const { personality } = SuggestBody.parse(req.body);
+
     const review = await mockAdapter.findFakeReviewById(reviewId);
     if (!review) {
       return res.status(404).json({ ok: false, error: 'Avaliação não encontrada' });
     }
 
     const suggestion = await chat(
-      promptSugerirResposta({ rating: review.rating, text: review.text }),
-      process.env.OPENAI_MODEL,
-      0.5,
-      500 
+      // --- P4a: Passar 'personality' para a função do prompt ---
+      promptSugerirResposta({ 
+        rating: review.rating, 
+        text: review.text,
+        personality: personality // Passa o valor validado
+      }),
+      process.env.OPENAI_MODEL, // Considerar um modelo específico para reviews?
+      0.5, // Temperatura pode ser ajustada
+      500  // Max tokens (bom valor)
     );
 
     res.json({ ok: true, suggestion: suggestion.trim() });
   } catch (e: any) {
-    res.status(500).json({ ok: false, error: e.message });
+     // --- P4a: Tratamento de erro aprimorado ---
+    console.error(`[AgentsRouter SuggestReply] Erro para review ${reviewId}:`, e);
+    if (e instanceof z.ZodError) {
+      return res.status(400).json({ ok: false, error: 'Dados de entrada inválidos (personality)', details: e.errors });
+    }
+    res.status(500).json({ ok: false, error: e.message || 'Erro ao gerar sugestão.' });
   }
 });
 
@@ -112,16 +126,22 @@ const ReplyBody = z.object({
     replyText: z.string().min(1)
 });
 
+// agentsRouter.post('/reviews/:reviewId/reply', authMiddleware, async (req, res) => { // Descomentar quando auth estiver pronto
 agentsRouter.post('/reviews/:reviewId/reply', async (req, res) => {
     const { reviewId } = req.params;
     try {
         const { replyText } = ReplyBody.parse(req.body);
         const result = await mockAdapter.postFakeReply(reviewId, replyText);
         if (!result.ok) {
-            return res.status(404).json(result);
+            // O adapter já retorna o status correto aqui (404)
+            return res.status(404).json(result); 
         }
         res.json(result);
     } catch (e: any) {
-        res.status(500).json({ ok: false, error: e.message });
+        console.error(`[AgentsRouter PostReply] Erro para review ${reviewId}:`, e);
+        if (e instanceof z.ZodError) {
+          return res.status(400).json({ ok: false, error: 'Dados de entrada inválidos (replyText)', details: e.errors });
+        }
+        res.status(500).json({ ok: false, error: e.message || 'Erro ao postar resposta.' });
     }
 });
