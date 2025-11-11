@@ -1,19 +1,29 @@
+// back/src/server/app.ts
 
 import express from 'express';
 import cors from 'cors';
+
+// --- NOSSAS ROTAS ATUAIS ---
 import { healthRouter } from './routes/health.js';
 import { llmRouter } from './routes/llm.js';
 import { bookingRouter } from './routes/booking.js';
-import { assistRouter } from './routes/assist.js';
-import { reviewsRouter } from './routes/reviews.js';
-
-// --- CORREÇÕES ---
-// 1. Importar TODAS as rotas que estamos a usar.
 import { adminRouter } from './routes/admin.js';
-import { conciergeRouter } from './routes/concierge.js';
 import { conciergeAdminRouter } from './routes/concierge_admin.js';
-
 import { authRouter } from './routes/auth.js';
+
+// --- NOSSAS ROTAS DE AGENTES ---
+import { agentsRouter } from './routes/agents.js'; 
+
+// --- NOSSA NOVA ROTA DE KNOWLEDGE (RAG) ---
+import { knowledgeRouter } from './routes/knowledge.js';
+
+import configRoutes from './routes/config.js';
+import webhookRouter from './routes/webhook.js';
+
+import debugRouter from './routes/debug';
+
+import inboxRoutes from './routes/inbox';
+
 
 const allowed = (process.env.CORS_ORIGINS || 'http://localhost:5173')
   .split(',')
@@ -21,28 +31,50 @@ const allowed = (process.env.CORS_ORIGINS || 'http://localhost:5173')
 
 const app = express();
 
+// --- MIDDLEWARE DE CORS ---
 app.use(cors({
   origin: allowed,
-  methods: ['GET','POST','OPTIONS'],
+  methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type','Authorization','x-admin-token'],
 }));
 
+// --- MIDDLEWARES DE PARSING DE BODY ---
+// Para parsear JSON (usado pela nossa API web)
 app.use(express.json({ limit: '1mb' }));
+// Para parsear 'x-www-form-urlencoded' (USADO PELO TWILIO)
+app.use(express.urlencoded({ extended: true }));
+
 
 // --- ORGANIZAÇÃO DAS ROTAS ---
-// Rotas públicas para os agentes e funcionalidades principais
+
+// Rotas públicas/utilitárias
 app.use('/health', healthRouter);
-app.use('/llm', llmRouter);
-app.use('/booking', bookingRouter);
-app.use('/assist', assistRouter);
-app.use('/concierge', conciergeRouter); // Agora a rota do chat concierge está ATIVA.
+app.use('/auth', authRouter); // Rota de autenticação
 
-// Rotas de administração
-app.use('/admin', adminRouter); // <-- CORRIGIDO: Adicionado o prefixo /admin.
-app.use(conciergeAdminRouter); // O conciergeAdminRouter já define o seu próprio caminho completo.
-app.use('/reviews', reviewsRouter);
+// Rotas de Webhook 
+app.use('/webhook', webhookRouter);
 
-app.use('/auth', authRouter);
+// Rotas da Aplicação (protegidas por auth)
+app.use('/llm', llmRouter); // Rota de debug (pode sair em prod)
+app.use('/booking', bookingRouter); // Rota do HBook (precisamos rever)
+
+// Rotas de Administração
+app.use('/admin', adminRouter); 
+app.use(conciergeAdminRouter); // Rota '/admin/concierge' (FICA)
+
+// Rota Mestra de Agentes (o coração da aplicação)
+app.use('/agents', agentsRouter); 
+
+// --- NOSSA NOVA ROTA DE KNOWLEDGE (RAG) ---
+// (Esta rota deve ser protegida por autenticação, assim como '/agents')
+app.use('/knowledge', knowledgeRouter);
+
+app.use('/config', configRoutes);
+
+app.use('/debug', debugRouter);
+
+app.use('/inbox', inboxRoutes);
+
+
 
 export default app;
-
